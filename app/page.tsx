@@ -6,7 +6,7 @@ export const metadata: Metadata = { alternates: { canonical: '/' } };
 import { prisma } from '../lib/prisma';
 import AutoBuildsSection from '../components/AutoBuildsSection';
 import CompareTeaser from '../components/CompareTeaser';
-import PriceDropsSection from '../components/PriceDropsSection';
+import PriceDropsSection, { MonitorDealsSection } from '../components/PriceDropsSection';
 import { GUIDE_CATEGORIES } from '../lib/content';
 import { catalogFloor } from '../lib/price';
 
@@ -149,6 +149,7 @@ export default async function HomePage() {
 
         {/* قسم أداة المقارنة */}
       <PriceDropsSection />
+      <MonitorDealsSection />
 
       <CompareTeaser />
 

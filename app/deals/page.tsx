@@ -38,7 +38,10 @@ export const dynamic = 'force-dynamic';
 
 const fmt = (n: number) => Math.round(n).toLocaleString('en-US');
 
-export default async function DealsPage() {
+export default async function DealsPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
+  /* ?cat=Monitor — رابط «كل تخفيضات الشاشات» في الرئيسيّة يفتح الصفحة على فئتها (الفئة وحدها) */
+  const sp = await searchParams;
+  const query = { cat: Array.isArray(sp.cat) ? sp.cat[0] : sp.cat };
   const components = await verifyListPrices(await prisma.component.findMany({
     include: { category: true, ...OFFER_INCLUDE },
     orderBy: { createdAt: 'desc' },
@@ -121,7 +124,7 @@ export default async function DealsPage() {
               </div>
             )}
 
-            <ComponentsClient components={components} categories={categories} dealsLocked />
+            <ComponentsClient key={query.cat ?? ''} components={components} categories={categories} dealsLocked query={query} />
           </>
         ) : (
           /* لا تخفيضات اليوم — تُقال صراحةً بدل صفحةٍ فارغة تبدو معطوبة */

@@ -128,13 +128,14 @@ export default function ComponentsClient({ components, categories, dealsLocked =
   /* ============ الرابط يفتح الفئة والفلاتر (?cat=Monitor&res=1440) ============
    * لرابط «شوف كل شاشات 1440p» في الباني، ولرابط «الشاشات» في القائمة. المعاملات تأتي من الصفحة
    * (searchParams) لا من window: الصفحة تُعيد تركيب هذا المكوّن بمفتاحها، فالنقر على «الشاشات» وأنت
-   * في التصفّح أصلاً يطبّقها (window يُقرأ مرّةً عند التركيب فقط). ولا يُطبَّق في /deals. */
+   * في التصفّح أصلاً يطبّقها (window يُقرأ مرّةً عند التركيب فقط). وفي /deals الفئة وحدها
+   * (/deals?cat=Monitor من صفّ «تخفيضات الشاشات» في الرئيسيّة)، لا فلاتر الدقّة والهرتز. */
   useEffect(() => {
-    if (dealsLocked || !query) return;
+    if (!query) return;
     const cat = categories.find((c) => c.name === query.cat);
     if (!cat) return;
     setSelectedCat(cat.id);
-    if (cat.name === 'Monitor') {
+    if (cat.name === 'Monitor' && !dealsLocked) {
       const sel: MonSel = {};
       for (const f of MON_FILTERS) { const v = query[f.key]; if (v && f.options.some(([o]) => o === v)) sel[f.key] = v; }
       setMonSel(sel);
