@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import JsonLd, { breadcrumbs } from '../../components/JsonLd';
 import { cpuPerf, CPU_PERF_SOURCE, CPU_GAMING_TOP } from '../../lib/cpu-perf';
-import { gpuPerf, GPU_PERF_SOURCE } from '../../lib/gpu-perf';
+import { gpuPerf, GPU_PERF_SOURCE, UPGRADE_LADDER } from '../../lib/gpu-perf';
 import { CPU_GAMING_LEVELS, CPU_MULTI_LEVELS, cpuTierFromGaming, cpuTierFromMulti } from '../../lib/perf-tier';
 import { GPU_FPS_LEVELS, gpuTierFromFps, levelWord } from '../../lib/perf-rating';
 import { MON_RULES, SIZE_FOR, bandFor, bandText, ppiOf, targetFor, type MonRes } from '../../lib/monitor-match';
@@ -194,6 +194,18 @@ export default function HowWeRatePage() {
                 ))}
               </tbody>
             </table>
+
+            <h3 className={h3}>تتحمّل ترقية كرت؟</h3>
+            <p>
+              الشاشة عادةً تعيش أكثر من الكرت. فنحسب نفس الحكم فوق على كروت الجيل الحالي الأقوى من كرتك ({UPGRADE_LADDER.map((c) => c.label).join('، ')}).
+              ونقول لك لين أي كرت تبقى الشاشة مناسبة، ومن وين يصير الكرت يستاهل دقّة أعلى أو يطلع إطارات أكثر من هرتزها. ولو كانت
+              الشاشة ثقيلة على كرتك الحين، نقول لك مع أي كرت تصير مناسبة.
+            </p>
+            <p className="mt-2">
+              وما نحكم على الترقية من نسخة منافذ الشاشة: جرّبنا كل شاشاتنا مع كل الكروت اللي عندنا، وولا وحدة وقفت قبل سرعتها
+              بسبب منافذها، حتى اللي منفذها DisplayPort 1.2. اللي يتغيّر مع الترقية هو كرتك: لو منافذه الحين توقف الشاشة أو ما نعرف
+              إنه يدعم ضغط DSC، نقول لك إن كرت من الجيل الحالي يشغّلها بكامل سرعتها.
+            </p>
 
             <h3 className={h3}>«الأنسب» يعني إيش؟</h3>
             <p>

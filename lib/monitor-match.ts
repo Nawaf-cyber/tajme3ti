@@ -13,7 +13,7 @@
  * ⚠️ نقيّ بلا prisma: يُستعمل في الباني وصفحة التصفّح (عميل) وسكربت التدقيق.
  */
 
-import { gpuPerf, type GpuPerf } from './gpu-perf';
+import { gpuPerf, UPGRADE_LADDER, type GpuPerf } from './gpu-perf';
 import { gpuDisplay } from './gpu-display';
 
 /* ============ وش تلعب؟ (نوّاف 2026-11-18: «ابدأ بـ1 و3 و6») ============
@@ -270,15 +270,21 @@ export type MonitorJudgement = {
   fps: number;
 };
 
+const perfOf = (gpu: GpuLike) => gpuPerf(gpu.name, Number(String(gpu.specs?.vram ?? '').replace(/\D/g, '')) || null);
+
 export function judgeMonitor(gpu: GpuLike, mon: MonitorLike, use: MonUse = 'heavy'): MonitorJudgement | null {
-  const perf = gpuPerf(gpu.name, Number(String(gpu.specs?.vram ?? '').replace(/\D/g, '')) || null);
+  const perf = perfOf(gpu);
+  return perf ? judgeWith(perf, mon, use, portFit(gpu, mon)) : null;
+}
+
+/** الحكم من الإطارات نفسها — judgeMonitor لكرتك، وupgradeRoom لكروت السلّم (بلا منافذ: fit = null) */
+function judgeWith(perf: GpuPerf, mon: MonitorLike, use: MonUse, fit: PortFit | null): MonitorJudgement | null {
   const res = resOf(mon.specs.resolution);
   const hz = Number(mon.specs.refreshHz);
-  if (!perf || !res || !hz) return null;
+  if (!res || !hz) return null;
   const target = targetFor(use, perf);
   const f = fpsAt(perf, res);
   const [lo, hi] = bandFor(use, perf, res);
-  const fit = portFit(gpu, mon);
   const ports = !fit ? null
     : fit.kind === 'full' ? `كامل السرعة عبر ${fit.via}`
     : fit.kind === 'dsc' ? 'كامل السرعة بضغط DSC'
@@ -312,4 +318,58 @@ export function judgeMonitor(gpu: GpuLike, mon: MonitorLike, use: MonUse = 'heav
     ? `${hz} هرتز فوق إطارات كرتك (${r0(f)}) في الثقيلة، وفوق ${hi} اللي تكفي التنافسي.`
     : `${hz} هرتز فوق إطارات كرتك (${r0(f)}) في الألعاب الثقيلة — تستفيد منها في التنافسيّة الخفيفة.` };
   return { ...base, level: 'best', title: 'تناسب كرتك', reason: `كرتك يعطي نحو ${r0(f)} إطار في ${res}، و${hz} هرتز تغطّيها.` };
+}
+
+/* ============ تتحمّل ترقية كرت؟ (اقتراح الشاشات ٥، 2026-11-28) ============
+ *
+ * الشاشة تعيش أكثر من الكرت، فالسؤال: لو رقّيت كرتك بعدين، تبقى هالشاشة مناسبة؟ والجواب من الحكم
+ * نفسه (judgeWith) على كروت الجيل الحاليّ الأقوى من كرتك (UPGRADE_LADDER) — لا قاعدة ثانية.
+ *
+ * ⚠️ والمنافذ ليست الجواب، وإن بدت كذلك: الاقتراح الأوّل كان «شاشةٌ منفذها DP 1.2 أو HDMI 2.0 تحدّ
+ * ترقيتك» — وقيس 2026-11-28 على ٥٠ شاشة × ٣٨ كرتاً: ولا شاشة توقف قبل سرعتها مع أيّ كرت (G50F بـDP 1.2
+ * تأخذ 180 كاملة)، لأنّ الشاشة تصمَّم منافذها لأعلى وضعٍ لها. الذي يحدّ الترقية هو الشاشة نفسها: دقّتها
+ * (الكرت الأقوى يستاهل دقّة أعلى) وهرتزها (الكرت الأقوى يطلع إطاراتٍ فوقها). والمنافذ تدخل في حالةٍ واحدة:
+ * كرتك الحاليّ هو اللي يوقفها أو لا نعرف دعمه لـDSC — وكرتٌ من الجيل الحاليّ يحلّها.
+ */
+const OK_LEVELS = new Set<MonitorJudgement['level']>(['best', 'over']);
+const NEW_GPU: GpuLike = { name: 'RTX 5070', specs: { architecture: 'Blackwell' } };
+
+export function upgradeRoom(gpu: GpuLike, mon: MonitorLike, use: MonUse = 'heavy'): string | null {
+  const perf = perfOf(gpu);
+  const res = resOf(mon.specs.resolution);
+  const hz = Number(mon.specs.refreshHz);
+  if (!perf || !res || !hz) return null;
+  const now = judgeWith(perf, mon, use, null);
+  if (!now) return null;
+
+  /* الأقوى من كرتك في دقّة الشاشة، من الأضعف للأقوى */
+  /* اسم الكرت لا ينكسر على سطرين («RX» آخر سطر و«9070» أوّل الثاني) — مسافاتٌ لا تنكسر */
+  const ups = UPGRADE_LADDER.filter((c) => fpsAt(c, res) > fpsAt(perf, res)).sort((a, b) => fpsAt(a, res) - fpsAt(b, res))
+    .map((c) => ({ ...c, label: c.label.replace(/ /g, ' ') }));
+  const levelOf = (c: GpuPerf) => judgeWith(c, mon, use, null)?.level;
+  const why = (c: GpuPerf) => levelOf(c) === 'under'
+    ? `الكرت يطلع إطارات أكثر من ${hz} هرتز`
+    : `الكرت يستاهل ${targetFor(use, c)}`;
+
+  /* المنافذ: كرتك يوقفها أو DSC غير مؤكّد، والجيل الحاليّ يشغّلها كاملة */
+  const fit = portFit(gpu, mon);
+  const newFit = portFit(NEW_GPU, mon);
+  const ports = (fit?.kind === 'limited' || fit?.kind === 'dsc-unsure') && newFit && newFit.kind !== 'limited' && newFit.kind !== 'dsc-unsure'
+    ? 'وأي كرت من الجيل الحالي (RTX 50 أو RX 9000) يشغّلها بكامل سرعتها.'
+    : null;
+  const join = (s: string | null) => (s && ports ? `${s} ${ports}` : s ?? (ports ? `لو رقّيت كرتك: ${ports.replace(/^و/, '')}` : null));
+
+  /* ثقيلة على كرتك الحين: متى تصير مريحة؟ */
+  if (now.level === 'heavy') {
+    const c = ups.find((u) => OK_LEVELS.has(levelOf(u)!));
+    return join(c ? `لو رقّيت كرتك لـ${c.label} أو أقوى، تصير مناسبة له.` : null);
+  }
+  /* أقلّ من كرتك أو تقصّ من إطاراته الحين: الترقية توسّع الفرق، فلا جملة */
+  if (!OK_LEVELS.has(now.level)) return join(null);
+  if (!ups.length) return join(null);
+
+  const i = ups.findIndex((u) => !OK_LEVELS.has(levelOf(u)!));
+  if (i === -1) return join(`لو رقّيت كرتك بعدين، تبقى مناسبة حتى مع ${ups.at(-1)!.label}.`);
+  if (i === 0) return join(`لو رقّيت كرتك، الشاشة تصير أقل منه: من ${ups[0].label} وفوق ${why(ups[0])}.`);
+  return join(`لو رقّيت كرتك بعدين، تبقى مناسبة لين مستوى ${ups[i - 1].label}، ومن ${ups[i].label} وفوق ${why(ups[i])}.`);
 }

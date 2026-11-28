@@ -110,6 +110,17 @@ export function gpuPerf(name: string, vramGb?: number | null): GpuPerf | null {
   return { chip, f1080, f1440, f4k, rt: { f1080: rt1080, f1440: rt1440, f4k: rt4k } };
 }
 
+/* ============ سلّم الترقية — كروت الجيل الحاليّ ============
+ * «تتحمّل ترقية كرت؟» (اقتراح الشاشات ٥) يسأل: لو رقّى الزائر كرته بعدين، إلى أيّ كرتٍ تبقى شاشته
+ * مناسبة؟ والترقية تكون لكرتٍ يُباع اليوم، فالسلّم الجيل الحاليّ وحده (RTX 50 وRX 9000 وArc B) —
+ * لا 4090 ولا 3080 اللي ما أحد يرقّي لها. والأرقام نفسها من الجدول فوق. */
+const CURRENT_GEN = /^(RTX 50|RX 90|ARC B)/;
+const pretty = (chip: string) => chip.replace(/ TI\b/, ' Ti').replace(/^ARC /, 'Arc ');
+export type LadderGpu = GpuPerf & { label: string };
+export const UPGRADE_LADDER: LadderGpu[] = ROWS
+  .filter((r) => CURRENT_GEN.test(r[0]))
+  .map(([chip, vram, f1080, f1440, f4k]) => ({ chip, f1080, f1440, f4k, label: pretty(chip) + (vram ? ` ${vram}GB` : '') }));
+
 /* ============ «يكفيني؟» — وصفٌ لكلّ دقّة ============
  * ⚠️ الحدود من عندنا لا من المصدر: ٦٠ إطاراً فأكثر «مريح»، و٤٥–٦٠ «مقبول»،
  * وما دونه «محدود». تُقال كذلك في الصفحة. */

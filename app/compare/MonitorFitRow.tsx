@@ -10,7 +10,7 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useRig } from '../../lib/use-rig';
-import { judgeMonitor, type MonitorJudgement } from '../../lib/monitor-match';
+import { judgeMonitor, upgradeRoom, type MonitorJudgement } from '../../lib/monitor-match';
 import { GpuSearch, UsePicker, useMonitorUse, type GpuOpt } from '../../components/MonitorAdvice';
 import { NoUpscaleBadge } from '../../components/FpsNote';
 
@@ -52,7 +52,14 @@ export default function MonitorFitRow({ parts, gpus, bestIdx, addCol }: {
   const gpu = gpus.find((g) => g.id === gpuId) ?? null;
   const sorted = useMemo(() => [...gpus].sort((a, b) => `${a.brand} ${a.name}`.localeCompare(`${b.brand} ${b.name}`)), [gpus]);
   const verdicts = useMemo(
-    () => parts.map((p) => (gpu ? judgeMonitor({ name: gpu.name, specs: specsOf(gpu.specs) }, { id: p.id, brand: p.brand, name: p.name, price: p.price, available: true, specs: specsOf(p.specs) }, use) : null)),
+    () => parts.map((p) => {
+      if (!gpu) return null;
+      const g = { name: gpu.name, specs: specsOf(gpu.specs) };
+      const m = { id: p.id, brand: p.brand, name: p.name, price: p.price, available: true, specs: specsOf(p.specs) };
+      const v = judgeMonitor(g, m, use);
+      /* «تتحمّل ترقية كرت؟» — الحكم نفسه على كروت الجيل الحاليّ الأقوى (lib/monitor-match · upgradeRoom) */
+      return v ? { ...v, upgrade: upgradeRoom(g, m, use) } : null;
+    }),
     [parts, gpu, use],
   );
 
@@ -95,6 +102,7 @@ export default function MonitorFitRow({ parts, gpus, bestIdx, addCol }: {
                   <p className="mt-1.5 text-xs font-semibold leading-relaxed text-slate-700 dark:text-slate-300">{v.reason}</p>
                   {v.ports && <p className="mt-1 text-[11px] font-semibold text-slate-500 dark:text-slate-400">المنافذ: {v.ports}</p>}
                   {v.sharp && <p className="mt-1 text-[11px] font-semibold text-amber-700 dark:text-amber-400">{v.sharp}</p>}
+                  {v.upgrade && <p className="mt-1.5 pt-1.5 border-t border-dashed border-slate-200 dark:border-slate-700 text-[11px] font-semibold leading-relaxed text-slate-600 dark:text-slate-300"><span aria-hidden="true">⬆️ </span>{v.upgrade}</p>}
                 </>
               )}
             </td>

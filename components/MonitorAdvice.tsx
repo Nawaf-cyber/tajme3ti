@@ -9,7 +9,7 @@
  *   <MonitorAdviceLine gpu={...} monitors={...} />   سطرٌ واحد تحت خانة الكرت في الباني
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { adviseMonitors, bandText, isMonUse, MON_USES, type MonitorLike, type MonRes, type MonUse, type Pick } from '../lib/monitor-match';
+import { adviseMonitors, bandText, isMonUse, MON_USES, upgradeRoom, type MonitorLike, type MonRes, type MonUse, type Pick } from '../lib/monitor-match';
 import { isAvailable, type Offer } from '../lib/stores';
 import { specBadges } from '../lib/spec-badges';
 import { productImage, IMAGE_FALLBACK } from '../lib/image';
@@ -168,6 +168,15 @@ export function MonitorAdviceCard({ gpu, monitors, onShowAll, className = '' }: 
                   <li key={r} className="flex gap-1.5"><span className="mt-[0.55em] h-1 w-1 shrink-0 rounded-full bg-slate-400" /><span>{r}</span></li>
                 ))}
               </ul>
+              {(() => {
+                /* «تتحمّل ترقية كرت؟» — الشاشة تعيش أكثر من الكرت (lib/monitor-match · upgradeRoom) */
+                const up = upgradeRoom({ name: gpu.name, specs: specsOf(gpu.specs) }, m, use);
+                return up ? (
+                  <p className="mt-2 pt-2 border-t border-dashed border-slate-200 dark:border-slate-700 text-[12px] font-semibold leading-relaxed text-slate-600 dark:text-slate-300">
+                    <span aria-hidden="true">⬆️ </span>{up}
+                  </p>
+                ) : null;
+              })()}
               <div className="mt-auto pt-3 flex items-center justify-between gap-2">
                 <span className="font-black text-emerald-600 dark:text-emerald-400 text-sm flex items-center gap-1">{formatPrice(m.price)} <Riyal /></span>
                 <a href={`/components/${m.id}`} className="text-[12px] font-black text-cyan-700 dark:text-cyan-400 hover:underline">التفاصيل والأسعار ←</a>
