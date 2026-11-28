@@ -150,9 +150,11 @@ type Drop = { c: any; pct: number; price: number; was: number };
 const countOf = (n: number, [one, two, few, many]: [string, string, string, string]) =>
   n === 1 ? one : n === 2 ? two : n <= 10 ? `${n} ${few}` : `${n} ${many}`;
 
-/** أقلّ من هذا لا يملأ شريطاً عريضاً: طبعتان من ٤ بطاقات أقصر من شاشة 1920، فتظهر
- *  فجوةٌ فارغة كلّ دورة. فيُعرض صفّاً ساكناً بدل شريطٍ متحرّك. */
-const MIN_FOR_MARQUEE = 6;
+/** أقلّ عددٍ من البطاقات في الطبعة الواحدة: طبعتان من ٤ بطاقات (~١٥٥٠px لكلّ طبعة) أقصر
+ *  من شاشةٍ عريضة، فتظهر فجوةٌ فارغة كلّ دورة. فإن قلّت القائمة (صفّ الشاشات أوّل أيّامه)
+ *  تُكرَّر داخل الطبعة حتى تبلغ هذا العدد (~٣٩٠٠px)، وتبقى القائمة الحقيقيّة مرّةً واحدة
+ *  للقارئ الآليّ وما كُرّر مخفيٌّ عنه. نوّاف طلب الشريط متحرّكاً مثل الأوّل (2026-11-28). */
+const MIN_LANE_CARDS = 10;
 
 function DropsRail({ drops, heading, summary, link }: {
   drops: Drop[];
@@ -162,7 +164,8 @@ function DropsRail({ drops, heading, summary, link }: {
 }) {
   /* المدّة تنمو مع العدد فتثبت السرعة الظاهرة.
      الحدّ الأدنى ٤٠ث يمنع سباقاً حين تكون التخفيضات قليلة. */
-  const duration = Math.max(40, drops.length * SECONDS_PER_CARD);
+  const reps = Math.ceil(MIN_LANE_CARDS / drops.length);
+  const duration = Math.max(40, drops.length * reps * SECONDS_PER_CARD);
 
   /* أكبر توفير في الدفعة — رقم واحد يلخّص قيمة القسم قبل أن يقرأ الزائر
      بطاقةً واحدة، ويعطي سبباً للتوقّف عند الشريط. */
@@ -182,10 +185,9 @@ function DropsRail({ drops, heading, summary, link }: {
 
   /* الطبعة الثانية للانسياب المتّصل، وهي مكرّرة بصرياً فتُخفى عن القارئ
      الآلي (aria-hidden) كي لا تُقرأ القائمة مرّتين. */
-  const lanes = [
-    { items: drops, clone: false },
-    { items: drops, clone: true },
-  ];
+  const lane = (clone: boolean) =>
+    Array.from({ length: reps }, (_, r) => drops.map((d) => ({ d, r, clone: clone || r > 0 }))).flat();
+  const lanes = [lane(false), lane(true)];
 
   const renderCard = ({ c, pct, price, was }: Drop, clone: boolean, key: string) => {
     const best = cheapestOffer((c as any).offers);
@@ -197,7 +199,7 @@ function DropsRail({ drops, heading, summary, link }: {
     return (
       /* الحشو على العنصر لا فجوة flex: يبقى عرض الطبعة مضاعفاً
          دقيقاً لعرض البطاقة، فتلتقي النسختان بلا فجوة عند الالتفاف */
-      <li key={key} className="shrink-0 snap-start px-2.5">
+      <li key={key} className="shrink-0 px-2.5" aria-hidden={clone || undefined}>
         <Link
           href={`/components/${c.id}`}
           tabIndex={clone ? -1 : undefined}
@@ -327,22 +329,13 @@ function DropsRail({ drops, heading, summary, link }: {
           قادم من خارج الإطار. والحشو الرأسي يترك مجالاً لارتفاع البطاقة
           وظلّها عند المرور بدل أن يقصّهما overflow-hidden.
           الغلاف مكوّن عميل يضيف السحب باليد؛ البطاقات تبقى من السيرفر. */}
-      {drops.length >= MIN_FOR_MARQUEE ? (
-        <MarqueeRail durationSeconds={duration}>
-          {lanes.map(({ items, clone }, laneIndex) => (
-            <ul key={laneIndex} className="flex shrink-0" aria-hidden={clone || undefined}>
-              {items.map((d) => renderCard(d, clone, `${laneIndex}-${d.c.id}`))}
+      <MarqueeRail durationSeconds={duration}>
+          {lanes.map((items, laneIndex) => (
+            <ul key={laneIndex} className="flex shrink-0" aria-hidden={laneIndex > 0 || undefined}>
+              {items.map(({ d, r, clone }) => renderCard(d, clone, `${laneIndex}-${r}-${d.c.id}`))}
             </ul>
           ))}
-        </MarqueeRail>
-      ) : (
-        /* صفٌّ ساكن يُسحب بالإصبع — طرف البطاقة الأخيرة المقصوص هو دليل التمرير */
-        <div className="max-w-7xl mx-auto px-1.5">
-          <ul className="flex overflow-x-auto snap-x snap-mandatory pt-2 pb-4">
-            {drops.map((d) => renderCard(d, false, d.c.id))}
-          </ul>
-        </div>
-      )}
+      </MarqueeRail>
     </section>
   );
 }
