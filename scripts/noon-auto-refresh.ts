@@ -65,6 +65,9 @@ const READ = `(() => {
     denied: /Access Denied|edgesuite/i.test((document.body?.innerText || '').slice(0, 3000)),
     price: o ? Number(o.price) : null,
     avail: o ? String(o.availability).split('/').pop() : null,
+    /* «Sorry! This product is not available.» — نون يحذف offers من JSON-LD ويُبقي Product.
+       كان يُحسب «لم تُقرأ» فيبقى العرض متوفّراً بسعره القديم ويُعاد كلّ تشغيل (2026-11-29: ١١ عرضاً) */
+    gone: !!p && !o && /This product is not available|هذا المنتج غير متوفر/.test(document.body?.innerText || ''),
   };
 })()`;
 
@@ -125,11 +128,12 @@ async function main() {
         break;
       }
       await send('Page.navigate', { url: o.url });
-      let r: { denied: boolean; price: number | null; avail: string | null } | null = null;
+      let r: { denied: boolean; price: number | null; avail: string | null; gone?: boolean } | null = null;
       for (let i = 0; i < 25; i++) {
         await sleep(1000);
         const v = await evaluate(READ);
-        if (v && typeof v === 'object' && (v.price !== null || v.denied)) { r = v; break; }
+        /* «غير متاح» لا يُقبل قبل ٥ ثوانٍ: لو تأخّرت offers عن Product لحظة التحميل لا نُنفده خطأً */
+        if (v && typeof v === 'object' && (v.price !== null || v.denied || (v.gone && i >= 4))) { r = v; break; }
       }
       const name = o.component.name;
       if (!r || r.denied) {
@@ -142,6 +146,7 @@ async function main() {
       ok++;
       deniedRun = 0;
       /* price: 0 مع OutOfStock = نافد، لا سعر صفر. والنافد يحتفظ بآخر سعرٍ عُرف ولا يُعرض */
+      /* و«غير متاح» (gone) = نافد كذلك: price null فيبقى آخر سعرٍ عُرف */
       const inStock = r.avail === 'InStock' && (r.price ?? 0) > 0;
       const nextPrice = inStock ? round2(r.price!) : o.price;
       const same = o.inStock === inStock && o.price === nextPrice;
