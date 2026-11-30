@@ -152,7 +152,7 @@ export function sharpNote(s: Record<string, any>): string | null {
   const p = ppiOf(s);
   const r = resOf(s.resolution);
   if (!p || !r || p >= MON_RULES.softPpi) return null;
-  return `الصورة أقل حدّة: ${s.sizeInch} بوصة بدقّة ${r} (${Math.round(p)} بكسل لكل بوصة)، والأحدّ لـ${r} مقاس ${SIZE_FOR[r]} بوصة.`;
+  return `الصورة أقل حدّة: ${s.sizeInch} بوصة بدقّة ${r} (${Math.round(p)} بكسل لكل بوصة)، والأحدّ في ${r} مقاس ${SIZE_FOR[r]} بوصة.`;
 }
 
 /* الأسباب بلهجة الواجهة (سعوديّة بيضاء خفيفة — memory: saudi-dialect-copy) لأنّها تُعرض كما هي */
@@ -347,9 +347,10 @@ export function upgradeRoom(gpu: GpuLike, mon: MonitorLike, use: MonUse = 'heavy
   const ups = UPGRADE_LADDER.filter((c) => fpsAt(c, res) > fpsAt(perf, res)).sort((a, b) => fpsAt(a, res) - fpsAt(b, res))
     .map((c) => ({ ...c, label: c.label.replace(/ /g, ' ') }));
   const levelOf = (c: GpuPerf) => judgeWith(c, mon, use, null)?.level;
-  const why = (c: GpuPerf) => levelOf(c) === 'under'
-    ? `الكرت يطلع إطارات أكثر من ${hz} هرتز`
-    : `الكرت يستاهل ${targetFor(use, c)}`;
+  /* ما الأنسب وقتها — بجملةٍ كاملة لا «الكرت يستاهل 4K» (نوّاف 2026-11-30: «مبهم») */
+  const then = (c: GpuPerf) => levelOf(c) === 'under'
+    ? `بيطلع إطارات أكثر من ${hz} هرتز اللي تعرضها، فالأنسب لك وقتها شاشة بهرتز أعلى`
+    : `الأنسب لك وقتها شاشة ${targetFor(use, c)}`;
 
   /* المنافذ: كرتك يوقفها أو DSC غير مؤكّد، والجيل الحاليّ يشغّلها كاملة */
   const fit = portFit(gpu, mon);
@@ -362,14 +363,14 @@ export function upgradeRoom(gpu: GpuLike, mon: MonitorLike, use: MonUse = 'heavy
   /* ثقيلة على كرتك الحين: متى تصير مريحة؟ */
   if (now.level === 'heavy') {
     const c = ups.find((u) => OK_LEVELS.has(levelOf(u)!));
-    return join(c ? `لو رقّيت كرتك لـ${c.label} أو أقوى، تصير مناسبة له.` : null);
+    return join(c ? `لو رقّيت كرتك إلى ${c.label} أو أقوى، تصير هالشاشة مناسبة.` : null);
   }
   /* أقلّ من كرتك أو تقصّ من إطاراته الحين: الترقية توسّع الفرق، فلا جملة */
   if (!OK_LEVELS.has(now.level)) return join(null);
   if (!ups.length) return join(null);
 
   const i = ups.findIndex((u) => !OK_LEVELS.has(levelOf(u)!));
-  if (i === -1) return join(`لو رقّيت كرتك بعدين، تبقى مناسبة حتى مع ${ups.at(-1)!.label}.`);
-  if (i === 0) return join(`لو رقّيت كرتك، الشاشة تصير أقل منه: من ${ups[0].label} وفوق ${why(ups[0])}.`);
-  return join(`لو رقّيت كرتك بعدين، تبقى مناسبة لين مستوى ${ups[i - 1].label}، ومن ${ups[i].label} وفوق ${why(ups[i])}.`);
+  if (i === -1) return join(`تبقى مناسبة حتى لو رقّيت كرتك لأقوى كرت اليوم (${ups.at(-1)!.label}).`);
+  if (i === 0) return join(`مناسبة لكرتك الحالي. بس لو رقّيته إلى ${ups[0].label} أو أقوى، ${then(ups[0])}.`);
+  return join(`تبقى مناسبة لو رقّيت كرتك لين ${ups[i - 1].label}. أما لو رقّيته إلى ${ups[i].label} أو أقوى، ${then(ups[i])}.`);
 }
