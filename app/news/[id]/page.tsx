@@ -67,7 +67,8 @@ export default async function NewsDetails({ params }: { params: Promise<{ id: st
       <JsonLd data={[articleLd, breadcrumbs([['الرئيسية', '/'], ['الأخبار', '/news'], [news.title, `/news/${news.id}`]])]} />
       
       {/* القسم العلوي (الصورة والعنوان) */}
-      <div className="relative w-full h-[50vh] md:h-[65vh] bg-slate-900 border-b border-slate-200 dark:border-slate-800/80 flex items-end">
+      {/* min-h لا h، وpt-20 تحجز مكان زرّ العودة: العنوان الطويل على الجوال كان يطلع فوق الزرّ ويتداخل معه */}
+      <div className="relative w-full min-h-[50vh] md:min-h-[65vh] pt-20 bg-slate-900 border-b border-slate-200 dark:border-slate-800/80 flex items-end">
         {news.imageUrl ? (
           <>
             <img 
