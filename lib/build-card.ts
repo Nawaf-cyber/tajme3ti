@@ -143,7 +143,7 @@ export { formatTotal } from './price';
  */
 export function isAutoName(name: string): boolean {
   const t = name.replace(/[\u200E\u200F\u061C]/g, '').replace(/\s+/g, ' ').trim();
-  if (t === 'تجميعة' || t === 'تجميعة مخصصة') return true;
+  if (t === 'تجميعة' || t === 'تجميعة مخصصة' || /^تجميعة جديدة( \(\d+\))?$/.test(t)) return true;
   const rest = t.match(/^تجميعة (.+)$/)?.[1];
   if (!rest || !/[0-9\u0660-\u0669]/.test(rest)) return false;
   return rest.includes('/') || /هـ$/.test(rest);

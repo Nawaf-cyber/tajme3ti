@@ -5,6 +5,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { getServerSession } from 'next-auth/next';
 import { authOptions } from '../auth/[...nextauth]/route';
 import { prisma } from '../../../lib/prisma';
+import { suggestBuildName, uniqueBuildName } from '../../../lib/build-name';
 import { Ratelimit } from "@upstash/ratelimit";
 import { Redis } from "@upstash/redis";
 
@@ -134,9 +135,25 @@ export async function POST(req: NextRequest) {
       
     } else {
       // 3. إنشاء تجميعة جديدة
+      /* الاسم: المكتوب، وإلّا المقترح من الكرت والمعالج (لا «تجميعة مخصصة»
+         لكلّ تجميعةٍ بلا اسم). وإن كان عنده تجميعةٌ بالاسم نفسه صار «… (2)» —
+         تجميعتان باسمٍ واحد في «تجميعاتي» لا يُعرف أيّهما أيّ (lib/build-name). */
+      let base = typeof name === 'string' ? name.trim() : '';
+      if (!base) {
+        const parts = await prisma.component.findMany({
+          where: { id: { in: [cpuId, gpuId].filter(Boolean) } },
+          select: { id: true, name: true },
+        });
+        base = suggestBuildName({
+          cpu: parts.find((p) => p.id === cpuId),
+          gpu: parts.find((p) => p.id === gpuId),
+        });
+      }
+      const mine = await prisma.savedBuild.findMany({ where: { userId }, select: { name: true } });
+      const finalName = uniqueBuildName(base, mine.map((b) => b.name));
       const newBuild = await prisma.savedBuild.create({
         data: {
-          userId, name: name || "تجميعة مخصصة", cpuId, gpuId, ramId, motherboardId, caseId, psuId, storageId, coolerId
+          userId, name: finalName, cpuId, gpuId, ramId, motherboardId, caseId, psuId, storageId, coolerId
         }
       });
       return NextResponse.json({ message: 'تم الحفظ بنجاح', buildId: newBuild.id }, { status: 201 });

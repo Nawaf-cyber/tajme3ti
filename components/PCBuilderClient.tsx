@@ -19,6 +19,7 @@ import { useRouter } from 'next/navigation';
 import { isAvailable, liveOffers, cheapestOffer, cheapestStoreNames, type Offer } from '../lib/stores';
 import { formatPrice, formatTotal } from '../lib/price';
 import { goToLogin } from '../lib/login-href';
+import { suggestBuildName } from '../lib/build-name';
 import { partRatings, type Rating } from '../lib/perf-rating';
 import RatingMeter from './RatingMeter';
 import GamePerformance from './GamePerformance';
@@ -588,7 +589,9 @@ export default function PCBuilderClient({ categories, importedSelections = {}, m
   const { data: session } = useSession();
   const router = useRouter(); 
   const [editModeId, setEditModeId] = useState<string | null>(null); 
-  const [buildName, setBuildName] = useState(""); 
+  const [buildName, setBuildName] = useState("");
+  /** آخر اسمٍ اقترحناه — ليُعرف أنّ الحقل لم يكتبه المستخدم فيُحدَّث مع القطع */
+  const autoNameRef = useRef<string | null>(null);
   const [selectedComponents, setSelectedComponents] = useState<Record<string, Component | null>>({});
   const [isLoaded, setIsLoaded] = useState(false);
 
@@ -1209,8 +1212,17 @@ export default function PCBuilderClient({ categories, importedSelections = {}, m
       );
       return;
     }
-    if (!buildName && !editModeId) {
-       setBuildName("تجميعة " + new Date().toLocaleDateString('ar-SA'));
+    /* الاسم المقترح من الكرت والمعالج لا من التاريخ (lib/build-name). ويُحدَّث إن
+       كان الحقل ما زال على اقتراحٍ سابق — فتح النافذة ثمّ إغلاقها ثمّ تبديل
+       الكرت كان سيُبقي اسم الكرت القديم. والاسم الذي كتبه المستخدم لا يُمسّ. */
+    if (!editModeId && (!buildName || buildName === autoNameRef.current)) {
+      const pick = (cat: string) => {
+        const k = Object.keys(selectedComponents).find((x) => x.toLowerCase() === cat.toLowerCase());
+        return k ? selectedComponents[k] : null;
+      };
+      const suggested = suggestBuildName({ cpu: pick('CPU'), gpu: pick('GPU') });
+      autoNameRef.current = suggested;
+      setBuildName(suggested);
     }
     setSaveModalOpen(true);
   };
@@ -1265,6 +1277,7 @@ export default function PCBuilderClient({ categories, importedSelections = {}, m
       categories.forEach(cat => emptyState[cat.name] = null);
       setSelectedComponents(emptyState);
       setBuildName("");
+      autoNameRef.current = null;
 
       if (editModeId) {
         setEditModeId(null);
