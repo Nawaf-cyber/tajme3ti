@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect } from 'react';
+import { createPortal } from 'react-dom';
 
 export default function ImageZoom({ src, alt }: { src: string, alt: string }) {
   const [isOpen, setIsOpen] = useState(false);
@@ -28,18 +29,15 @@ export default function ImageZoom({ src, alt }: { src: string, alt: string }) {
       
       {/* ============ نافذة العرض المكبرة ============
        *
-       * ⚠️ `fixed inset-0` هنا لا يعني ملء الشاشة: لوحةُ الرأس التي تحتضن
-       * هذا المكوّن عليها `backdrop-blur-sm`، و`backdrop-filter` يُنشئ كتلةً
-       * حاويةً للأبناء ذوي `position: fixed` — فيُقاس المودال على اللوحة لا
-       * على إطار العرض (قِيس: ١١٥٠×٧٨٦ عند ٥٨،١٥٤ بدل ١٢٦٥×٧٢٠ عند ٠،٠).
+       * ⚠️ ببوّابة إلى body، وبإطارٍ محدود (حتى ~٨٦٠ بكسل) لا ملءَ الشاشة.
        *
-       * وهذا هو المطلوب: التكبير داخل المربّع لا استيلاءٌ على الشاشة. جُرّب
-       * نقلُه ببوّابة إلى body فملأ الشاشة، فرُدّ.
-       *
-       * فإن رُفع `backdrop-blur` عن اللوحة يوماً سيصير المودال ملءَ الشاشة
-       * فجأةً بلا أن يلمس أحدٌ هذا الملف. الحصرُ مقصود، ومصدرُه هناك.
+       * كانت محصورةً في لوحة الرأس: `backdrop-blur-sm` على اللوحة يجعلها الكتلةَ الحاوية لـ`fixed`،
+       * والمطلوب يومها «التكبير داخل المربّع لا استيلاءٌ على الشاشة» (ورُدّت بوّابةٌ ملأت الشاشة).
+       * ثمّ صار تخطيط الصفحة «ج» (2026-12-04): الصورة في عمودٍ ثابت `sticky` بلا لوحة رأس — والعمود
+       * الثابت يُنشئ سياق تكديسٍ يحبس z-[100] تحت شريط التنقّل. فالبوّابة لتظهر فوق كلّ شيء،
+       * والإطار المحدود يُبقي روح القرار القديم: صورةٌ أكبر في وسط الشاشة، لا صورةٌ بعرضها.
        */}
-      {isOpen && (
+      {isOpen && typeof document !== 'undefined' && createPortal(
         <div 
           className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/90 backdrop-blur-md p-2 md:p-6 cursor-zoom-out transition-opacity"
           onClick={() => setIsOpen(false)}
@@ -52,18 +50,19 @@ export default function ImageZoom({ src, alt }: { src: string, alt: string }) {
             ✕
           </button>
 
-          {/* إطار الصورة — أبيض بحواف حادّة، يستغل الشاشة */}
+          {/* إطار الصورة — أبيض بحواف حادّة، محدودٌ بـ٨٦٠ بكسل */}
           <div
-            className="relative bg-white rounded-sm p-3 md:p-4 shadow-[0_0_60px_rgba(34,211,238,0.15)] border-t-2 border-t-cyan-500 max-w-[96vw] max-h-[94vh] flex items-center justify-center cursor-default"
+            className="relative bg-white rounded-sm p-3 md:p-4 shadow-[0_0_60px_rgba(34,211,238,0.15)] border-t-2 border-t-cyan-500 max-w-[min(96vw,860px)] max-h-[85vh] flex items-center justify-center cursor-default"
             onClick={(e) => e.stopPropagation()}
           >
             <img 
               src={src} 
               alt={alt} 
-              className="max-w-[92vw] max-h-[88vh] w-auto h-auto object-contain"
+              className="max-w-[min(92vw,820px)] max-h-[78vh] w-auto h-auto object-contain"
             />
           </div>
-        </div>
+        </div>,
+        document.body,
       )}
     </>
   );

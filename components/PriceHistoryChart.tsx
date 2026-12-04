@@ -129,11 +129,14 @@ export async function loadPriceChart(
 export default async function PriceHistoryChart({
   componentId,
   live = [],
+  data: given,
 }: {
   componentId: string;
   live?: { slug: string; price: number }[];
+  /** البيانات جاهزة — صفحة القطعة تجلبها مرّة لبطاقة «هل السعر زين؟» وللرسم (undefined = اجلب هنا) */
+  data?: PriceChartData | null;
 }) {
-  const data = await loadPriceChart(componentId, live);
+  const data = given !== undefined ? given : await loadPriceChart(componentId, live);
   if (!data) {
     return (
       <section id="price-history" className="flex flex-col gap-4 scroll-mt-24">
