@@ -146,9 +146,12 @@ export async function applyApproval(
 
   /* السعر المعتمد يدخل التاريخ كنقطة حقيقية: بدونه يُظهر الرسم قفزةً بلا
      مصدر، ويُحسب "أدنى سعر" على بيانات ناقصة. */
-  await recordPriceHistory(prisma, review.componentId, [
-    { store: review.offer.store.slug, price: review.newPrice },
-  ]);
+  /* والمتوفّر فقط — سعرُ النافد لا يدخل السجلّ (lib/scrape-offers) */
+  if (review.offer.inStock) {
+    await recordPriceHistory(prisma, review.componentId, [
+      { store: review.offer.store.slug, price: review.newPrice },
+    ]);
+  }
 
   await prisma.priceReview.update({
     where: { id: reviewId },

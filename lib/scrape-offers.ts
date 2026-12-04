@@ -191,7 +191,10 @@ export function resolveOfferPrices(
     if (inStock && (price ?? 0) > 0 && !stale) {
       candidates.push({ store: r.storeSlug, price: price!, list: listPrice ?? null });
     }
-    if (o.price != null && o.price > 0) pricePoints.push({ store: r.storeSlug, price: o.price });
+    /* ⚠️ سجلّ الأسعار للمتوفّر فقط: سعرُ صفحةٍ نافدة ليس سعراً يُشترى به. كان كازاسوق
+       يُسجَّل يوميّاً وهو نافد (RTX 5070 Ti بـ٤٬٠٥١ والمتوفّر ٦٬٨٩٠)، فيهبط رسم السعر و«أقلّ
+       سعر خلال ٣٠ يوماً» إلى رقمٍ لم يكن متاحاً لأحد (2026-12-04). والفجوة في الرسم أصدق. */
+    if (o.price != null && o.price > 0 && inStock) pricePoints.push({ store: r.storeSlug, price: o.price });
     if (prev.inStock === false && inStock && o.price != null) restocked = true;
 
     /* الهبوط المرفوض مرّتين بالرقم نفسه (±٢٪) ← طابور المراجعة (انظر lib/scrape-prices · rejectedDropIn).

@@ -68,7 +68,8 @@ export async function applyStoreReadings(
       where: { id: offer.id },
       data: { price: nextPrice, listPrice: nextList, inStock: r.inStock, lastCheckedAt: new Date(), lastError: null },
     });
-    if (r.price != null && r.price > 0) await recordPriceHistory(db, offer.componentId, [{ store: storeSlug as any, price: r.price }]);
+    /* المتوفّر فقط — كما في lib/scrape-offers (سعرُ النافد لا يدخل السجلّ) */
+    if (r.price != null && r.price > 0 && r.inStock) await recordPriceHistory(db, offer.componentId, [{ store: storeSlug as any, price: r.price }]);
   }
 
   if (apply) {
