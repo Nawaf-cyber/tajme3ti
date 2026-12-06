@@ -137,7 +137,8 @@ export async function readCredits24h(prisma: PrismaClient): Promise<Record<strin
 export const FALLBACK_ALERT_RATE = 0.3;
 
 export async function alertProxy(snap: ProxySnapshot): Promise<void> {
-  const url = process.env.DISCORD_WEBHOOK_URL;
+  // قناة الإدارة الخاصّة (🔒・تنبيهات-الموقع)؛ وإن لم تُضبط بعد فالقناة العامّة كما كان
+  const url = process.env.DISCORD_ADMIN_WEBHOOK_URL || process.env.DISCORD_WEBHOOK_URL;
   if (!url) return;
   const lines: string[] = [];
   for (const d of snap.diffs) {

@@ -60,7 +60,8 @@ export function storeAlarms(tally: StoreRunTally): { store: string; text: string
 
 /** ينذر في ديسكورد، مرّةً لكلّ متجرٍ كلّ ٦ ساعات. الفشل هنا لا يُفشل التشغيلة */
 export async function alertStoreHealth(prisma: PrismaClient, tally: StoreRunTally): Promise<void> {
-  const url = process.env.DISCORD_WEBHOOK_URL;
+  // قناة الإدارة الخاصّة (🔒・تنبيهات-الموقع)؛ وإن لم تُضبط بعد فالقناة العامّة كما كان
+  const url = process.env.DISCORD_ADMIN_WEBHOOK_URL || process.env.DISCORD_WEBHOOK_URL;
   const alarms = storeAlarms(tally);
   if (!url || !alarms.length) return;
   try {
