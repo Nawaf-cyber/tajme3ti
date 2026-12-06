@@ -11,6 +11,8 @@ import { SCRAPE_STORE_SELECT, OFFER_INCLUDE } from '../../../../lib/stores-serve
 import { isStale, fixableByScrape } from '../../../../lib/price-staleness';
 import { loadProxyMode, flushProxyStats, alertProxy } from '../../../../lib/proxy-stats';
 import { tallyStoreRun, alertStoreHealth, type StoreRunTally } from '../../../../lib/store-health';
+import { recordRestocks, sendInstantDeals } from '../../../../lib/discord';
+import { liveOffers } from '../../../../lib/stores';
 import { CREDITS_PER_PART } from '../../../../lib/proxy-fallback';
 import { BATCH_SIZE, CRON_SOURCE_KEY, DEFAULT_CRON_SOURCE, cronCaller, isValidCronSource } from '../../../../lib/cron-settings';
 
@@ -240,7 +242,7 @@ export async function GET(req: Request) {
 
     let updatedCount = 0;
     let heldCount = 0; // ارتفاعات جديدة تنتظر قرارك في اللوحة
-    let updatedItems: { name: string; tags: string; storeLinks: string[]; notable: boolean }[] = [];
+    let updatedItems: { name: string; tags: string }[] = [];
     let allErrors: string[] = [];
 
     /* ============ حماية زمنية بطبقتين ============
@@ -281,8 +283,13 @@ export async function GET(req: Request) {
     const PARTS_IN_FLIGHT = 6;
     let nextIndex = 0;
     const storeRun: StoreRunTally = {};
+    /* لديسكورد (lib/discord): نزولٌ كبير يُقيَّم بعد الحلقة، وقطعٌ رجعت بعد أن نفدت في كلّ المتاجر */
+    const bigDrops: string[] = [];
+    const restockedParts: string[] = [];
 
     const processComp = async (comp: (typeof components)[number]) => {
+        // قبل السحب: هل كان لها عرضٌ حيّ؟ (بحكم الواجهة نفسه — lib/stores · liveOffers)
+        const wasLive = liveOffers(comp.offers as any).length > 0;
         // ---- السحب والحساب: منطق مشترك مع «تحديث قطعة واحدة» ----
         const scraped = await scrapeComponentOffers(comp as any, SCRAPER_API_KEY);
         const resolved = resolveOfferPrices(comp as any, scraped.results);
@@ -307,57 +314,25 @@ export async function GET(req: Request) {
         await recordPriceHistory(prisma, comp.id, resolved.pricePoints);
         heldCount += await recordPriceHolds(prisma, comp.id, resolved.holds, resolved.settled);
 
-        /* ---- ما الذي يستحقّ إشعاراً؟ ----
-           كان الإشعار يسرد كل قطعة فُحصت — ثلاثين اسماً في كل دورة أغلبها
-           بلا تغيير، فيصير الإشعار ضجيجاً يُتجاوَز بالنظر وتضيع فيه الأخبار
-           الحقيقية. الآن لا يُذكر إلا ما فيه جديد.
-
-           والعتبة هي نفسها عتبة قسم «انخفضت أسعارها» في الرئيسية (٣٪):
-           كان وسم «سعر لقطة» يُطلق على أي انخفاض ولو ريالاً واحداً — فينبّه
-           المشتركين في الرتبة على تذبذب تقريب. dropPercent يُصفّر ما دون
-           العتبة، فيكفي أن يكون أكبر من صفر. */
+        /* ---- ما يُعرض في اللوحة، وما يُحال إلى ديسكورد ----
+           الوسوم نصٌّ للّوحة وحدها (updatedNames). وديسكورد لم يعد يُرسَل من كلّ دفعة — كان ~١٤
+           رسالة يوميّاً بمنشن رتبة (2026-12-06): الملخّص اليوميّ يقرأ priceDroppedAt وسجلّ العائدة،
+           والصفقة الكبيرة تُقيَّم بعد الحلقة (lib/discord). */
         const dropPct = drop;
         const hasStoreDiscount = resolved.discountPct >= MIN_DROP_PERCENT;
-        const notable = dropPct > 0 || hasStoreDiscount || resolved.restocked;
+        // «رجعت» = لم يكن لها عرضٌ حيّ قبل السحب وصار — لا عودة متجرٍ والقطعة متوفّرة عند غيره
+        const backInStock = !wasLive && !!resolved.cheapestStore;
+        // كلّ نزولٍ يُقيَّم — الحكم بتاريخ السعر لا بفرقه عن السعر السابق (قد يكون ارتفاعاً عابراً)
+        if (dropPct > 0) bigDrops.push(comp.id);
+        if (backInStock) restockedParts.push(comp.id);
 
-        const alertTag = dropPct > 0
-          ? ` 📉 **نزل ${dropPct}%!** <@&1510204041588900023>`
-          : "";
-        const restockTag = resolved.restocked
-          ? " 📦 **توفرت من جديد!** <@&1510206266243416127>"
-          : "";
-        const discountTag = hasStoreDiscount
-          ? ` 🔻 **خصم ${resolved.discountPct}%**`
-          : "";
-
-        // ---- روابط المتاجر في الإشعار ----
-        const cleanUrl = (raw: string) => {
-          let u = raw.trim();
-          if (u.includes('/ref=')) u = u.split('/ref=')[0];
-          if (u.includes('?')) u = u.split('?')[0];
-          try { return encodeURI(decodeURI(u)); } catch { return u; }
-        };
-
-        // سطر لكل متجر — تُبنى من العروض، فالمتجر الجديد يظهر في الإشعار تلقائياً
-        const stores: string[] = resolved.lines
-          .filter((l) => l.url && l.url.length > 12)
-          .map((l) => {
-            const link = cleanUrl(l.url!);
-            return l.inStock && l.price != null && l.price > 0
-              ? `[${l.label}: ${l.price} ريال](${link})`
-              : `[${l.label}: غير متوفر ❌](${link})`;
-          });
+        const tags =
+          (dropPct > 0 ? ` 📉 نزل ${dropPct}%` : '') +
+          (backInStock ? ' 📦 رجعت تتوفّر' : resolved.restocked ? ' 📦 عاد متجر' : '') +
+          (hasStoreDiscount ? ` 🔻 خصم المتجر ${resolved.discountPct}%` : '');
 
         updatedCount++;
-        /* الاسم والوسوم منفصلان: الوسوم تحمل خطّها العريض بنفسها، ولفّ
-           السطر كلّه بـ** كان يُنتج **اسم **خصم ١٣٪**** — تعشيشٌ يكسر
-           ماركداون ديسكورد فيظهر النجم حرفاً. */
-        updatedItems.push({
-          name: comp.name,
-          tags: `${alertTag}${restockTag}${discountTag}`,
-          storeLinks: stores,
-          notable,
-        });
+        updatedItems.push({ name: comp.name, tags });
     };
 
     const worker = async () => {
@@ -386,54 +361,9 @@ export async function GET(req: Request) {
        الزرّ بعد أوّل دفعة بلا تخفيضات. */
     const updatedNames = updatedItems.map(item => `${item.name}${item.tags}`);
 
-    // الإشعار للأحداث لا للجرد: صمتٌ حين لا جديد أصدق من قائمة بلا خبر
-    const notableItems = updatedItems.filter(item => item.notable);
-
-    if (notableItems.length > 0 && process.env.DISCORD_WEBHOOK_URL) {
-      try {
-        let descriptionText = `فُحصت **${updatedCount}** قطعة · **${notableItems.length}** عليها جديد.\n\n` +
-          notableItems.map(item => {
-            const linksText = item.storeLinks.length > 0 ? item.storeLinks.join(" | ") : "لا توجد روابط ⚠️";
-            return `**${item.name}**${item.tags}\n↳ ${linksText}`;
-          }).join("\n\n");
-
-        if (descriptionText.length > 4000) {
-          descriptionText = descriptionText.substring(0, 4000) + "\n\n**... (تم قص باقي الرسالة لتجاوز حد أحرف ديسكورد)**";
-        }
-
-        const discordPayload = {
-          embeds: [
-            {
-              // العنوان يصف الخبر لا العملية — الإشعار لم يعد جرداً لما فُحص
-              title: "📉 تغيّرات في الأسعار والتوفّر",
-              description: descriptionText,
-              color: 15277667, // وردي — لون التخفيضات نفسه في الموقع
-
-              timestamp: new Date().toISOString()
-            }
-          ]
-        };
-
-        /* مهلة صريحة: هذا النداء يأتي **بعد** انتهاء ميزانية الدورة، وكان
-           بلا مهلة إطلاقاً. فديسكورد بطيء أو محجوب يعلّق الدالة حتى يقتلها
-           فيرسل بـ504 — فيضيع ردٌّ عن عملٍ اكتمل كلّه. الإشعار كماليّ،
-           والدورة ليست كذلك. */
-        const discordCtrl = new AbortController();
-        const discordTimer = setTimeout(() => discordCtrl.abort(), 4000);
-        try {
-          await fetch(process.env.DISCORD_WEBHOOK_URL, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(discordPayload),
-            signal: discordCtrl.signal,
-          });
-        } finally {
-          clearTimeout(discordTimer);
-        }
-      } catch (error) {
-        console.error("فشل إرسال إشعار الديسكورد:", error);
-      }
-    }
+    /* ديسكورد: العائدة تُسجَّل للملخّص اليوميّ، والصفقة الكبيرة تُرسل الآن (حتى رسالتين يوميّاً) */
+    await recordRestocks(prisma, restockedParts);
+    await sendInstantDeals(prisma, bigDrops);
 
     const elapsedSec = ((Date.now() - startTime) / 1000).toFixed(1);
 
