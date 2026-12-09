@@ -182,8 +182,12 @@ export default function Navbar() {
 
   const isAdmin = (session?.user as any)?.role === 'ADMIN';
 
+  /* ⚠️ الجوال (2026-12-09): لاصقٌ + backdrop-filter يهتزّ في سفاري iOS 26 أثناء التمرير
+     (WebKit 298709، ومعه تحرّك اللاصق حين ينطوي شريط سفاري 297779). فتحت md: خلفيةٌ معتمة
+     بلا ضباب (#F8F7F3 = لون الأبيض/80 فوق ورقة المخطّط نفسه، فلا يتغيّر شكله)، والشريط في طبقته الخاصّة (translateZ) فيتحرّك مع التمرير كقطعةٍ واحدة.
+     الكمبيوتر كما كان. لا تُرجع الضباب للجوال، ولا تضع داخل الشريط عنصراً fixed (التحويل يحبسه). */
   return (
-    <nav className="relative w-full bg-white/80 dark:bg-[#0B1120]/60 backdrop-blur-xl sticky top-0 z-50 transition-colors duration-300">
+    <nav className="w-full sticky top-0 z-50 transition-colors duration-300 bg-[#F8F7F3] dark:bg-[#0B1120] max-md:[transform:translate3d(0,0,0)] md:bg-white/80 md:dark:bg-[#0B1120]/60 md:backdrop-blur-xl">
       {/* خط سيان سفلي يربط الشريط بهوية الموقع */}
       {/* نهاراً خطُّ مسطرةٍ متّصل، وليلاً خيطُ ضوءٍ يتلاشى على الطرفين */}
       <div className="absolute bottom-0 left-0 right-0 h-px bg-slate-300 dark:bg-transparent dark:bg-gradient-to-r dark:from-transparent dark:via-cyan-500/30 dark:to-transparent" />
