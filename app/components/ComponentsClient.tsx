@@ -12,6 +12,7 @@ import { catMeta } from '../../lib/category-meta';
 import { partRatings, levelWord } from '../../lib/perf-rating';
 import RatingMeter from '../../components/RatingMeter';
 import { MonitorFitSection, toMonitorItem } from '../../components/MonitorAdvice';
+import { isUltrawide } from '../../lib/monitor-match';
 
 // إضافة colorClass للتحكم بلون الشعار حسب مكانه (أزرق للفلتر، أخضر للأسعار)
 const RiyalIcon = ({ size = 'h-4 w-4', colorClass = 'bg-emerald-500' }: { size?: string, colorClass?: string }) => (
@@ -35,11 +36,12 @@ const PERF_STEPS = [[0, 'الكل'], [3, `${levelWord(3)} فأعلى`], [4, `${l
 
 /* ============ فلاتر الشاشة (2026-11) ============
  * تظهر حين تُختار فئة الشاشة وحدها، كفلتر الأداء للمعالج والكرت. والقيم من مواصفاتها نفسها
- * (spec-schema · Monitor): الدقّة بالارتفاع (العريضة مع أختها)، والهرتز «فأعلى»، وOLED تجمع QD-OLED. */
+ * (spec-schema · Monitor): الدقّة بالارتفاع، والعريضة خيارٌ وحدها (2026-12-11: حكمها غير حكم أختها —
+ * lib/monitor-match · UW1440 — فـ«1440p» من «شوف كل الشاشات» لا تُظهرها)، والهرتز «فأعلى»، وOLED تجمع QD-OLED. */
 type MonSpec = { resolution?: string; refreshHz?: string; panel?: string; sizeInch?: string };
 const MON_FILTERS: { key: 'res' | 'hz' | 'panel' | 'size'; label: string; options: [string, string][]; test: (sp: MonSpec, v: string) => boolean }[] = [
-  { key: 'res', label: 'الدقّة', options: [['1080', '1080p'], ['1440', '1440p'], ['2160', '4K']],
-    test: (sp, v) => String(sp.resolution ?? '').endsWith('x' + v) },
+  { key: 'res', label: 'الدقّة', options: [['1080', '1080p'], ['1440', '1440p'], ['2160', '4K'], ['uw', 'عريضة']],
+    test: (sp, v) => (v === 'uw' ? isUltrawide(sp.resolution) : !isUltrawide(sp.resolution) && String(sp.resolution ?? '').endsWith('x' + v)) },
   { key: 'hz', label: 'معدّل التحديث', options: [['165', '165 فأعلى'], ['240', '240 فأعلى'], ['300', '300 فأعلى']],
     test: (sp, v) => Number(sp.refreshHz) >= Number(v) },
   { key: 'panel', label: 'نوع اللوحة', options: [['IPS', 'IPS'], ['VA', 'VA'], ['OLED', 'OLED']],

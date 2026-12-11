@@ -5,7 +5,7 @@ import { cpuPerf, CPU_PERF_SOURCE, CPU_GAMING_TOP } from '../../lib/cpu-perf';
 import { gpuPerf, GPU_PERF_SOURCE, UPGRADE_LADDER } from '../../lib/gpu-perf';
 import { CPU_GAMING_LEVELS, CPU_MULTI_LEVELS, cpuTierFromGaming, cpuTierFromMulti } from '../../lib/perf-tier';
 import { GPU_FPS_LEVELS, gpuTierFromFps, levelWord } from '../../lib/perf-rating';
-import { MON_RULES, SIZE_FOR, bandFor, bandText, ppiOf, targetFor, type MonRes } from '../../lib/monitor-match';
+import { MON_RULES, SIZE_FOR, bandFor, bandText, ppiOf, targetFor, uwFps, type MonRes } from '../../lib/monitor-match';
 
 /* ============ كيف نقيّم أداء القطع؟ ============
  * يشرح بطاقة «تقييم الأداء» (components/PartRating): المصدر، والحدود، ولماذا للمعالج تقييمان،
@@ -73,6 +73,7 @@ export default function HowWeRatePage() {
   const strong = 'text-blue-600 dark:text-blue-400';
   const h3 = 'font-black text-slate-800 dark:text-slate-200 mt-5 mb-1';
   const monEx = monExample('RTX 5070');
+  const uwEx = gpuPerf('RTX 5070');
   const soft27 = Math.round(ppiOf({ resolution: '1920x1080', sizeInch: 27 }) ?? 0);
   const gpuEx = gpuPerf('RTX 5080');
   const cpuExs = ['Ryzen 7 9800X3D', 'Core i9-14900K'].map(cpuExample).filter(Boolean) as NonNullable<ReturnType<typeof cpuExample>>[];
@@ -194,6 +195,15 @@ export default function HowWeRatePage() {
                 ))}
               </tbody>
             </table>
+
+            <h3 className={h3}>الشاشات العريضة (3440×1440)</h3>
+            <p>
+              بكسلاتها أكثر من 1440p العادية بالثلث تقريباً، فالكرت يتعب فيها أكثر. وجدول {GPU_PERF_SOURCE.name} ما يقيسها، فما نخترع لها
+              رقم: نقدّر إطاراتها من رقمين مقيسين لنفس الكرت، 1440p و4K، على حسب عدد البكسلات وبنفس الطريقة اللي يتراجع فيها الكرت بينهم.
+              {uwEx && <> مثلاً RTX 5070 يعطي نحو {Math.round(uwEx.f1440)} إطار في 1440p العادية، فنقدّره بنحو {Math.round(uwFps(uwEx))} في العريضة.</>}
+              {' '}ونحكم عليها بالهرتز والمنافذ مثل باقي الشاشات، بس ما نقترحها من نفسنا لأن العرض اختيارك أنت؛ تطلع لك لمّا تختار
+              «عريضة» في الفلتر أو تقارنها بنفسك.
+            </p>
 
             <h3 className={h3}>تتحمّل ترقية كرت؟</h3>
             <p>

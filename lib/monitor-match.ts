@@ -48,8 +48,29 @@ export const MON_RULES = {
 
 export type MonRes = '1080p' | '1440p' | '4K';
 export const RES_PX: Record<MonRes, [number, number]> = { '1080p': [1920, 1080], '1440p': [2560, 1440], '4K': [3840, 2160] };
-const resOf = (r: string | undefined): MonRes | null =>
-  /x1080$/.test(r ?? '') ? '1080p' : /x1440$/.test(r ?? '') ? '1440p' : /x2160$/.test(r ?? '') ? '4K' : null;
+
+/* ============ العريضة 3440×1440 (نوّاف 2026-12-11: «ايه ابدأ») ============
+ * كانت تُقرأ من آخر رقمٍ فتُحسب 1440p عاديّة، وبكسلاتها أكثر بـ٣٤٪ — فيخرج الحكم متفائلاً (5070:
+ * ٩٦ إطاراً والواقع نحو ٧٨). وما في جدول توم رقمٌ لها، فلا نخترعه: نقدّره من رقمَي الكرت نفسه المقيسين
+ * (1440p و4K) بعدد البكسلات، على المنحنى الذي يتراجع به هذا الكرت بينهما (fps ∝ px^-k، وk منهما).
+ * وهي فئةٌ لا تدخل الاقتراحات (adviseMonitors يختار من ORDER وحده): تُحكم إذا اختارها الزائر بنفسه.
+ * والعريضة بغير 1440 (2560×1080، 5120×1440) لا حكم لها (null) — لا قياس ولا كتالوج. */
+export type ScreenRes = MonRes | 'UW1440';
+export const UW_PX: [number, number] = [3440, 1440];
+const isUw = (w: number, h: number) => w / h > 2.2;
+const resOf = (r: string | undefined): ScreenRes | null => {
+  const [w, h] = String(r ?? '').split('x').map(Number);
+  if (!w || !h) return null;
+  if (isUw(w, h)) return w === UW_PX[0] && h === UW_PX[1] ? 'UW1440' : null;
+  return h === 1080 ? '1080p' : h === 1440 ? '1440p' : h === 2160 ? '4K' : null;
+};
+/** الدقّة كما تُكتب للزائر */
+export const resLabel = (r: ScreenRes) => (r === 'UW1440' ? '1440p العريضة' : r);
+/** هل الدقّة عريضة (أوسع من 21:9 تقريباً) — لفلتر التصفّح */
+export const isUltrawide = (r: string | undefined) => {
+  const [w, h] = String(r ?? '').split('x').map(Number);
+  return !!w && !!h && isUw(w, h);
+};
 
 export type MonitorLike = {
   id: string; brand: string; name: string; price: number; available: boolean;
@@ -113,7 +134,16 @@ export type MonitorAdvice = {
   picks: Pick[];
 };
 
-const fpsAt = (p: GpuPerf, r: MonRes) => (r === '4K' ? p.f4k : r === '1440p' ? p.f1440 : p.f1080);
+const px = ([w, h]: [number, number]) => w * h;
+/** إطارات العريضة من رقمَي الكرت المقيسين — انظر أعلى الملفّ (UW1440) */
+export function uwFps(p: GpuPerf): number {
+  const r = px(RES_PX['4K']) / px(RES_PX['1440p']);
+  /* وk لا تتجاوز ١ (تراجعٌ بنسبة البكسلات): كروت ٨ جيجا تنهار في 4K من الذاكرة لا من البكسلات
+     (5060: ٦٠ ← ٢٢)، والعريضة تأخذ من الذاكرة قريباً من 1440p — فلا ننقل انهيارها إليها */
+  const k = Math.min(1, Math.log(p.f1440 / p.f4k) / Math.log(r));
+  return p.f1440 * Math.pow(px(UW_PX) / px(RES_PX['1440p']), -k);
+}
+const fpsAt = (p: GpuPerf, r: ScreenRes) => (r === 'UW1440' ? uwFps(p) : r === '4K' ? p.f4k : r === '1440p' ? p.f1440 : p.f1080);
 const ORDER: MonRes[] = ['1080p', '1440p', '4K'];
 const isOled = (m: MonitorLike) => /OLED/.test(m.specs.panel ?? '');
 const fitOk = (f: PortFit | null) => !f || f.kind !== 'limited';
@@ -132,7 +162,7 @@ export function targetFor(use: MonUse, p: GpuPerf): MonRes {
 }
 
 /** نطاق الهرتز المناسب في دقّةٍ ما. التنافسيّ بلا سقف (Infinity): كلّ هرتزٍ زيادة يوضّح الحركة */
-export function bandFor(use: MonUse, p: GpuPerf, res: MonRes): [number, number] {
+export function bandFor(use: MonUse, p: GpuPerf, res: ScreenRes): [number, number] {
   const f = fpsAt(p, res);
   if (use === 'competitive') return [p.f1080 >= MON_RULES.compWeakFps ? MON_RULES.compHz : MON_RULES.compHzWeak, Infinity];
   return [r0(f), Math.max(r0(f * 2), use === 'mixed' ? MON_RULES.mixedHzFloor : MON_RULES.heavyHzFloor)];
@@ -145,14 +175,14 @@ export const ppiOf = (s: Record<string, any>): number | null => {
   const d = Number(s.sizeInch);
   return w && h && d ? Math.hypot(w, h) / d : null;
 };
-export const SIZE_FOR: Record<MonRes, string> = { '1080p': '24–25', '1440p': '27', '4K': '27–32' };
+export const SIZE_FOR: Record<ScreenRes, string> = { '1080p': '24–25', '1440p': '27', '4K': '27–32', UW1440: '34' };
 const isSoft = (m: MonitorLike) => (ppiOf(m.specs) ?? 999) < MON_RULES.softPpi;
 /** تنبيهٌ حين تكون الصورة أقلّ حدّة من المعتاد — وإلّا null */
 export function sharpNote(s: Record<string, any>): string | null {
   const p = ppiOf(s);
   const r = resOf(s.resolution);
   if (!p || !r || p >= MON_RULES.softPpi) return null;
-  return `الصورة أقل حدّة: ${s.sizeInch} بوصة بدقّة ${r} (${Math.round(p)} بكسل لكل بوصة)، والأحدّ في ${r} مقاس ${SIZE_FOR[r]} بوصة.`;
+  return `الصورة أقل حدّة: ${s.sizeInch} بوصة بدقّة ${resLabel(r)} (${Math.round(p)} بكسل لكل بوصة)، والأحدّ في ${resLabel(r)} مقاس ${SIZE_FOR[r]} بوصة.`;
 }
 
 /* الأسباب بلهجة الواجهة (سعوديّة بيضاء خفيفة — memory: saudi-dialect-copy) لأنّها تُعرض كما هي */
@@ -291,14 +321,19 @@ function judgeWith(perf: GpuPerf, mon: MonitorLike, use: MonUse, fit: PortFit | 
     : fit.kind === 'dsc-unsure' ? 'تحتاج ضغط DSC، والشركة ما تذكر إنّ كرتك يدعمه'
     : `توقف عند ${fit.maxHz} هرتز`;
   const base = { ports, sharp: sharpNote(mon.specs), fps: r0(f) };
+  const rl = resLabel(res);
 
   if (fit?.kind === 'limited') {
     return { ...base, level: 'limited', title: 'منافذ كرتك ما توصلها', reason: `توصلها لـ${fit.maxHz} هرتز بس، مو ${hz}.` };
   }
-  const di = ORDER.indexOf(res) - ORDER.indexOf(target);
+  /* العريضة ليست «أعلى» ولا «أقلّ» من دقّة كرتك في سلّم ORDER — شكلٌ يختاره الزائر. فتُحكم بإطاراتها:
+     تحت الستّين أثقل على كرتك، وإلّا فبالهرتز وحده (لا «كرتك أقوى منها» لمن اختار العرض) */
+  const di = res === 'UW1440' ? (f < MON_RULES.comfortFps ? 1 : 0) : ORDER.indexOf(res) - ORDER.indexOf(target);
   if (use === 'competitive') {
     if (res === '4K') return { ...base, level: 'heavy', title: 'مو للتنافسي', reason: '4K تاكل من إطاراتك، والتنافسي يبي هرتز أعلى مو دقّة أعلى.' };
-    if (di > 0) return { ...base, level: 'heavy', title: 'أثقل على كرتك', reason: `كرتك أريح في ${target}، وفي التنافسي الإطارات أهمّ من الدقّة.` };
+    if (di > 0) return { ...base, level: 'heavy', title: 'أثقل على كرتك', reason: res === 'UW1440'
+      ? `في ${rl} كرتك يعطي نحو ${Math.floor(f)} إطار في الثقيلة، وفي التنافسي الإطارات أهمّ من عرض الشاشة.`
+      : `كرتك أريح في ${target}، وفي التنافسي الإطارات أهمّ من الدقّة.` };
     if (hz < lo) return { ...base, level: 'under', title: 'هرتز قليل للتنافسي', reason: `${hz} هرتز — للتنافسي ننصح بـ${lo} فأكثر.` };
     if (di < 0) return { ...base, level: 'light', title: 'تنفع، وكرتك يقدر أعلى', reason: `بنفس الهرتز تقدر تاخذ ${target}.` };
     return { ...base, level: 'best', title: 'تناسب لعبك', reason: `${hz} هرتز للتنافسي، وكرتك في الألعاب الخفيفة يطلع إطارات أعلى بكثير من الثقيلة.` };
@@ -307,17 +342,17 @@ function judgeWith(perf: GpuPerf, mon: MonitorLike, use: MonUse, fit: PortFit | 
     /* لأسفل لا للأقرب: 59.8 «نحو 60» تناقض «مقبول، مو مريح» (الستّون حدّ المريح) */
     const fl = Math.floor(f);
     return f >= MON_RULES.acceptFps
-      ? { ...base, fps: fl, level: 'heavy', title: 'مقبول، مو مريح', reason: `في ${res} كرتك يعطي نحو ${fl} إطار.` }
-      : { ...base, fps: fl, level: 'heavy', title: 'ثقيلة على كرتك', reason: `في ${res} كرتك يعطي نحو ${fl} إطار بس — تحتاج تخفّض الإعدادات كثير.` };
+      ? { ...base, fps: fl, level: 'heavy', title: 'مقبول، مو مريح', reason: `في ${rl} كرتك يعطي نحو ${fl} إطار.` }
+      : { ...base, fps: fl, level: 'heavy', title: 'ثقيلة على كرتك', reason: `في ${rl} كرتك يعطي نحو ${fl} إطار بس — تحتاج تخفّض الإعدادات كثير.` };
   }
   if (di < 0) {
     return { ...base, level: 'light', title: 'كرتك أقوى منها', reason: `كرتك يعطي نحو ${r0(fpsAt(perf, target))} إطار في ${target} — تقدر تاخذ دقّة أعلى.` };
   }
-  if (hz < lo) return { ...base, level: 'under', title: 'تقصّ من إطاراتك', reason: `كرتك يعطي نحو ${r0(f)} إطار في ${res}، والشاشة ${hz} هرتز بس.` };
+  if (hz < lo) return { ...base, level: 'under', title: 'تقصّ من إطاراتك', reason: `كرتك يعطي نحو ${r0(f)} إطار في ${rl}، والشاشة ${hz} هرتز بس.` };
   if (hz > hi) return { ...base, level: 'over', title: 'أعلى من حاجتك', reason: use === 'mixed'
     ? `${hz} هرتز فوق إطارات كرتك (${r0(f)}) في الثقيلة، وفوق ${hi} اللي تكفي التنافسي.`
     : `${hz} هرتز فوق إطارات كرتك (${r0(f)}) في الألعاب الثقيلة — تستفيد منها في التنافسيّة الخفيفة.` };
-  return { ...base, level: 'best', title: 'تناسب كرتك', reason: `كرتك يعطي نحو ${r0(f)} إطار في ${res}، و${hz} هرتز تغطّيها.` };
+  return { ...base, level: 'best', title: 'تناسب كرتك', reason: `كرتك يعطي نحو ${r0(f)} إطار في ${rl}، و${hz} هرتز تغطّيها.` };
 }
 
 /* ============ تتحمّل ترقية كرت؟ (اقتراح الشاشات ٥، 2026-11-28) ============
