@@ -349,10 +349,11 @@ export default async function ComponentDetails({ params }: { params: Promise<{ i
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 items-start">
               <div id="specs" className="scroll-mt-24 flex flex-col gap-4">
                 <SectionHeading>المواصفات التقنية</SectionHeading>
+                {/* المواصفات مفتوحة على الجوال بطلب نوّاف (2026-12-11): هي ما جاء
+                    الزائر يقرؤه، وشرح القيمة المستنتجة (specNotes) كان يختفي تحت
+                    الطيّ. الوصف وحده يبقى مطويّاً */}
                 <Panel className="px-4 sm:px-6 py-4">
-                  <MobileClamp label="كل المواصفات ↓" height={420}>
-                    <SpecSheet categoryName={catName} specs={specs} />
-                  </MobileClamp>
+                  <SpecSheet categoryName={catName} specs={specs} />
                 </Panel>
               </div>
               {/* ما تنشره الشركة عن سلسلتها وضمانها، وما قاله عنها مختبرٌ مستقلّ (lib/series.ts) */}
