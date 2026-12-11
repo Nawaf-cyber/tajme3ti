@@ -24,7 +24,7 @@ import { fixableByScrape } from '../../lib/price-staleness';
 import { levelWord } from '../../lib/perf-rating';
 import { storeVars, type StoreInfo } from '../../lib/stores';
 import { specLabel } from '../../lib/spec-labels';
-import { SPEC_SCHEMA, FEATURES_KEY, NOTES_KEY, readFeatures, readNotes } from '../../lib/spec-schema';
+import { SPEC_SCHEMA, FEATURES_KEY, NOTES_KEY, SPEC_NOTES_KEY, readFeatures, readNotes, readSpecNotes } from '../../lib/spec-schema';
 import { fieldMeta } from '../../lib/spec-fields';
 
 /* ⚠️ حُذفت من هنا `categoryFieldsMap` — خريطةُ حقولٍ **ثالثة** مستقلّة عن
@@ -57,6 +57,9 @@ export default function AdminManager({ categories, components, news, cronStatus,
      الفرق بين ما يُغري وما يُنبّه. */
   const [noteText, setNoteText] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
+  /* شروح الأسطر لا محرّر لها هنا بعد — تُحفظ كما هي ولا تُعرض حقلاً، وإلّا
+     ظهر كائنها في محرّر المواصفات وضاع عند الحفظ */
+  const [specNotes, setSpecNotes] = useState<Record<string, string>>({});
   const [missingWarn, setMissingWarn] = useState<string[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedCategoryName, setSelectedCategoryName] = useState('');
@@ -123,8 +126,10 @@ export default function AdminManager({ categories, components, news, cronStatus,
     const raw = { ...(comp.specs || {}) };
     setFeatures(readFeatures(raw));
     setNotes(readNotes(raw));
+    setSpecNotes(readSpecNotes(raw));
     delete raw[FEATURES_KEY];
     delete raw[NOTES_KEY];
+    delete raw[SPEC_NOTES_KEY];
     setSpecs(raw);
     setMissingWarn([]);
     
@@ -143,6 +148,7 @@ export default function AdminManager({ categories, components, news, cronStatus,
     setSpecs({});
     setFeatures([]);
     setNotes([]);
+    setSpecNotes({});
     setNoteText('');
     setFeatureText('');
     setMissingWarn([]);
@@ -560,6 +566,7 @@ export default function AdminManager({ categories, components, news, cronStatus,
                   ...specs,
                   ...(features.length ? { [FEATURES_KEY]: features } : {}),
                   ...(notes.length ? { [NOTES_KEY]: notes } : {}),
+                  ...(Object.keys(specNotes).length ? { [SPEC_NOTES_KEY]: specNotes } : {}),
                 })}
               />
               

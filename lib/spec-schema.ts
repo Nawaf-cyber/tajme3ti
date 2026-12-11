@@ -234,6 +234,31 @@ export const readNotes = (specs: Record<string, unknown> | null | undefined): st
   return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && x.trim() !== '') : [];
 };
 
+/* ============ ملاحظةٌ على سطرٍ بعينه ============
+ *
+ * «الملاحظات» فوق تحفّظٌ على القطعة كلّها، يُعرض تحت الجدول. وهذه شرحٌ
+ * لقيمةٍ واحدة لم تكتبها الشركة نصّاً بل استنتجناها من إعلانٍ آخر لها —
+ * مثل «ضغط DSC: نعم» لشاشةٍ تعلن 360 هرتز على HDMI 2.1 (لا تصل إليها
+ * إلّا بالضغط). فمكانها جنب السطر نفسه لا في الوصف، وإلّا قرأ الزائر
+ * القيمة كأنها منقولة حرفيّاً من الشركة.
+ *
+ * الشكل: { مفتاح_المواصفة: "الشرح" }. لا تُقارَن ولا تُفحص.
+ */
+export const SPEC_NOTES_KEY = 'specNotes';
+
+export const isSpecNotesKey = (key: string): boolean => key === SPEC_NOTES_KEY;
+
+/** شروح الأسطر المسجّلة على قطعة — أو كائن فارغ */
+export const readSpecNotes = (specs: Record<string, unknown> | null | undefined): Record<string, string> => {
+  const raw = specs?.[SPEC_NOTES_KEY];
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (e): e is [string, string] => typeof e[1] === 'string' && e[1].trim() !== '',
+    ),
+  );
+};
+
 /** ما يُفرض فعلاً: التوافق والمقارنة. المشروطة والرمادية تُقاس ولا تُطالَب. */
 export const requiredKeys = (category: string): string[] => {
   const s = SPEC_SCHEMA[category];

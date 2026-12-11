@@ -29,7 +29,7 @@ import ComparePriceHistory, { SERIES_COLORS, type HistorySeries } from './Compar
 import SuggestPartCard from '../../components/SuggestPartCard';
 import { productImage, IMAGE_FALLBACK } from '../../lib/image';
 import { specLabelLoose, specValueLines, categoryLabelOrder } from '../../lib/spec-labels';
-import { isFeatureKey } from '../../lib/spec-schema';
+import { isFeatureKey, isSpecNotesKey } from '../../lib/spec-schema';
 import { capacityGb } from '../../lib/capacity';
 import AffiliateDisclosure from '../../components/AffiliateDisclosure';
 
@@ -330,7 +330,7 @@ export default function CompareClient({
       /* ⚠️ المزايا تُستبعد من الصفوف: هي مصفوفة جُمَل تخصّ قطعةً بعينها،
          ولا يُنتظر لها نظيرٌ في القطع الأخرى — فصفّها يمتلئ بالشرطات،
          وهو بالضبط ما أُخرجت من أجله. مكانها صفحة القطعة وحدها. */
-      Object.keys(sp).filter((k) => !isFeatureKey(k)).forEach((k) => labels.add(specLabel(k)));
+      Object.keys(sp).filter((k) => !isFeatureKey(k) && !isSpecNotesKey(k)).forEach((k) => labels.add(specLabel(k)));
     });
     /* المعالج: TDP الرسميّ سطرٌ صغير في صفّ «الاستهلاك» — كانا صفّين برقمين
        مختلفين (9800X3D: 120 و162) بلا ما يشرح الفرق */
@@ -351,7 +351,7 @@ export default function CompareClient({
   const rowData = (label: string) => {
     const keys = selected.map((c) => {
       const sp = typeof c.specs === 'string' ? JSON.parse(c.specs) : c.specs || {};
-      return Object.keys(sp).filter((k) => !isFeatureKey(k)).find((k) => specLabel(k) === label) ?? null;
+      return Object.keys(sp).filter((k) => !isFeatureKey(k) && !isSpecNotesKey(k)).find((k) => specLabel(k) === label) ?? null;
     });
     const values = selected.map((c, i) => {
       const sp = typeof c.specs === 'string' ? JSON.parse(c.specs) : c.specs || {};

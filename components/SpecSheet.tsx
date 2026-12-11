@@ -1,5 +1,5 @@
 import { specLabel, sortedSpecs, specValueLines, isCompatKey, heroKeys } from '../lib/spec-labels';
-import { isFeatureKey, readFeatures, isNoteKey, readNotes, unannouncedKeys } from '../lib/spec-schema';
+import { isFeatureKey, readFeatures, isNoteKey, readNotes, isSpecNotesKey, readSpecNotes, unannouncedKeys } from '../lib/spec-schema';
 import { StatStrip, type Stat } from './Panel';
 
 /**
@@ -45,6 +45,8 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
   /* الملاحظات تُستخرج مثل المزايا وتُستبعد من الجدول لنفس السبب — لكنها
      ليست مثلها في المعنى: تلك في صالح القطعة وهذه تحفّظٌ عليها. */
   const notes = readNotes(specs);
+  /* شرحٌ لسطرٍ بعينه (قيمةٌ استنتجناها) — يُعرض تحت السطر نفسه */
+  const rowNotes = readSpecNotes(specs);
 
   /* ============ «غير معلن» بدل الصمت ============
      دالّة sortedSpecs تمرّ على ما **يوجد**، فالمفتاح الإلزاميّ الناقص لا
@@ -56,7 +58,7 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
      ولولا ذلك لظهر على ٢٣ كيساً عاديّاً «غير معلن: شاشة». */
   const missing = unannouncedKeys(categoryName || '', specs);
   const withMissing = { ...specs, ...Object.fromEntries(missing.map((k) => [k, UNANNOUNCED])) };
-  const all = sortedSpecs(categoryName, withMissing).filter(([k]) => !isFeatureKey(k) && !isNoteKey(k));
+  const all = sortedSpecs(categoryName, withMissing).filter(([k]) => !isFeatureKey(k) && !isNoteKey(k) && !isSpecNotesKey(k));
 
   if (all.length === 0 && features.length === 0 && notes.length === 0) {
     return (
@@ -86,6 +88,10 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
     };
   });
 
+  /* الشريط العلويّ لا يتّسع لشرح؛ فشرحُ قيمةٍ فيه يُنقل إلى «ملاحظات» باسمها */
+  const heroNotes = hero.filter((k) => rowNotes[k]).map((k) => `${specLabel(k)}: ${rowNotes[k]}`);
+  const allNotes = [...notes, ...heroNotes];
+
   const hasCompat = all.some(([key]) => isCompatKey(categoryName, key));
 
   /* شارات لا صفوف: الميزة خبرٌ مفردٌ يُقرأ حيث هو، ولا يُنتظر له نظيرٌ في
@@ -110,11 +116,11 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
   /* كهرمانيّ لا رماديّ — واللون هنا معنىً لا زينة: القارئ يعرف قبل أن
      يقرأ أن هذا ممّا يُنتبه له، لا ممّا يُغري بالشراء. */
   const NoteBlock = () =>
-    notes.length === 0 ? null : (
+    allNotes.length === 0 ? null : (
       <div className="mt-4 rounded-sm border border-amber-200 bg-amber-50/60 p-3 dark:border-amber-900/60 dark:bg-amber-900/10">
         <p className="mb-1.5 text-[11px] font-black text-amber-700 dark:text-amber-400">ملاحظات</p>
         <ul className="space-y-1.5">
-          {notes.map((n) => (
+          {allNotes.map((n) => (
             <li
               key={n}
               className="flex gap-2 text-[12.5px] font-semibold leading-relaxed text-amber-800 dark:text-amber-200"
@@ -140,13 +146,16 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
              منفذ وحدةً تُعدّ بالنظر بدل نصٍّ يُقرأ بالفواصل. */
           const asChips = lines.length > 1;
 
+          const rowNote = unannounced ? undefined : rowNotes[key];
+
           return (
             <div
               key={key}
-              className={`group flex items-baseline justify-between gap-5 transition-colors hover:bg-cyan-50/70 dark:hover:bg-cyan-950/20 ${
+              className={`group transition-colors hover:bg-cyan-50/70 dark:hover:bg-cyan-950/20 ${
                 dense ? 'py-2 px-2 -mx-2' : 'py-2.5 px-3 -mx-3'
               }`}
             >
+            <div className="flex items-baseline justify-between gap-5">
               <dt
                 className={`flex shrink-0 items-center gap-1.5 font-semibold text-slate-500 dark:text-slate-400 ${
                   dense ? 'text-[12.5px]' : 'text-[13.5px]'
@@ -203,9 +212,21 @@ export default function SpecSheet({ categoryName, specs, dense = false }: Props)
                         </span>
                       </>
                     )}
+                    {rowNote && (
+                      <span aria-hidden className="align-super text-[10px] font-black text-amber-600 dark:text-amber-400">*</span>
+                    )}
                   </span>
                 )}
               </dd>
+            </div>
+            {/* شرح القيمة تحت سطرها: القيمة استنتاجٌ منّا لا نصٌّ من الشركة،
+                فيُقال ذلك حيث تُقرأ — لا في الوصف بعيداً عنها */}
+            {rowNote && (
+              <p className="mt-1.5 rounded-sm border-s-2 border-amber-400 bg-amber-50/70 px-2.5 py-1.5 text-[12px] font-semibold leading-relaxed text-amber-900 dark:border-amber-500/70 dark:bg-amber-900/15 dark:text-amber-200">
+                <span className="font-black">* </span>
+                {rowNote}
+              </p>
+            )}
             </div>
           );
         })}
