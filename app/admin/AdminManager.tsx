@@ -57,9 +57,17 @@ export default function AdminManager({ categories, components, news, cronStatus,
      الفرق بين ما يُغري وما يُنبّه. */
   const [noteText, setNoteText] = useState('');
   const [notes, setNotes] = useState<string[]>([]);
-  /* شروح الأسطر لا محرّر لها هنا بعد — تُحفظ كما هي ولا تُعرض حقلاً، وإلّا
-     ظهر كائنها في محرّر المواصفات وضاع عند الحفظ */
+  /* شرحُ قيمةٍ بعينها (specs.specNotes) — يُحرَّر تحت حقله، ويظهر في صفحة
+     القطعة نجمةً جنب القيمة وشرحاً تحت سطرها. حالةٌ منفصلة كي لا يدخل
+     كائنُها محرّرَ المواصفات حقلاً */
   const [specNotes, setSpecNotes] = useState<Record<string, string>>({});
+  /* حقولٌ فُتحت خانة شرحها ولم يُكتب فيها بعد */
+  const [noteOpen, setNoteOpen] = useState<Record<string, boolean>>({});
+  const setSpecNote = (key: string, text: string) => {
+    const next = { ...specNotes };
+    if (text === '') delete next[key]; else next[key] = text;
+    setSpecNotes(next);
+  };
   const [missingWarn, setMissingWarn] = useState<string[]>([]);
   const [selectedCategoryId, setSelectedCategoryId] = useState('');
   const [selectedCategoryName, setSelectedCategoryName] = useState('');
@@ -86,6 +94,9 @@ export default function AdminManager({ categories, components, news, cronStatus,
         { key: 'compat', title: '🔒 مفاتيح التوافق', note: 'يقرؤها محرّك الفحص — إلزامية', keys: schema.compat, required: 'block' },
         { key: 'compare', title: '📊 حقول المقارنة', note: 'تظهر في الجدول والمقارنة — إلزامية', keys: schema.compare, required: 'warn' },
         { key: 'conditional', title: '○ مشروطة', note: 'تُملأ إن انطبقت — وفراغها يعني «لا يوجد»', keys: schema.conditional, required: 'none' },
+        /* كانت غائبةً عن اللوحة كلّها: قيمها محفوظة وتظهر في صفحة القطعة،
+           لكن لا خانة تُرى أو تُعدَّل (مثل «ضغط DSC» في الشاشات) */
+        { key: 'undecided', title: '➕ تفاصيل إضافية', note: 'تظهر في جدول صفحة القطعة — ليست إلزامية', keys: schema.undecided, required: 'none' },
       ] as const)
     : [];
 
@@ -127,6 +138,7 @@ export default function AdminManager({ categories, components, news, cronStatus,
     setFeatures(readFeatures(raw));
     setNotes(readNotes(raw));
     setSpecNotes(readSpecNotes(raw));
+    setNoteOpen({});
     delete raw[FEATURES_KEY];
     delete raw[NOTES_KEY];
     delete raw[SPEC_NOTES_KEY];
@@ -149,6 +161,7 @@ export default function AdminManager({ categories, components, news, cronStatus,
     setFeatures([]);
     setNotes([]);
     setSpecNotes({});
+    setNoteOpen({});
     setNoteText('');
     setFeatureText('');
     setMissingWarn([]);
@@ -485,6 +498,32 @@ export default function AdminManager({ categories, components, news, cronStatus,
                                 placeholder={meta.hint || ''}
                               />
                             )}
+                            {specNotes[key] !== undefined || noteOpen[key] ? (
+                              <div className="flex flex-col gap-1">
+                                <textarea
+                                  value={specNotes[key] ?? ''}
+                                  onChange={(e) => setSpecNote(key, e.target.value)}
+                                  rows={3}
+                                  placeholder="ليش هالقيمة؟ مثلاً: استنتجناها من إعلان الشركة لأن…"
+                                  className="p-2 border rounded bg-amber-50 dark:bg-amber-900/15 text-sm text-amber-900 dark:text-amber-100 border-amber-300 dark:border-amber-800/60 outline-none focus:ring-2 focus:ring-amber-500 leading-relaxed"
+                                />
+                                <button
+                                  type="button"
+                                  onClick={() => { setSpecNote(key, ''); setNoteOpen({ ...noteOpen, [key]: false }); }}
+                                  className="self-start text-[12px] font-bold text-amber-700 dark:text-amber-400 hover:text-red-600"
+                                >
+                                  × احذف الشرح
+                                </button>
+                              </div>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => setNoteOpen({ ...noteOpen, [key]: true })}
+                                className="self-start text-[12px] font-bold text-gray-500 dark:text-gray-400 hover:text-amber-600"
+                              >
+                                + شرح للقيمة
+                              </button>
+                            )}
                           </div>
                         );
                       })}
@@ -566,7 +605,10 @@ export default function AdminManager({ categories, components, news, cronStatus,
                   ...specs,
                   ...(features.length ? { [FEATURES_KEY]: features } : {}),
                   ...(notes.length ? { [NOTES_KEY]: notes } : {}),
-                  ...(Object.keys(specNotes).length ? { [SPEC_NOTES_KEY]: specNotes } : {}),
+                  ...(() => {
+                    const sn = Object.fromEntries(Object.entries(specNotes).map(([k, v]) => [k, v.trim()]).filter(([, v]) => v));
+                    return Object.keys(sn).length ? { [SPEC_NOTES_KEY]: sn } : {};
+                  })(),
                 })}
               />
               
