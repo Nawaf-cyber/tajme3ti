@@ -210,7 +210,7 @@ https://www.thermalright.com/product/phantom-spirit-120-digital-evo/`,
   /* ============================== Thermalright Trofeo Vision 360 ARGB White ============================== */
   {
     brand: 'Thermalright', name: 'Trofeo Vision 360 ARGB White', tdpWattage: 0, performanceTier: 4,
-    imageUrl: 'https://m.media-amazon.com/images/I/612LeALXzeL._SL1500_.jpg',
+    imageUrl: 'https://m.media-amazon.com/images/I/51Z0hWzg4wL._SL1500_.jpg',
     specs: { rgb: 'Yes', type: 'AIO', color: 'White', sizeMm: '360', fanSize: '120mm', sockets: S_TR_AIO, fanCount: '3', features: ['شاشة LCD مقاس 6.86 بوصة بدقّة 1280×480'] },
     offers: [
       A('B0FD76FHXT'),
