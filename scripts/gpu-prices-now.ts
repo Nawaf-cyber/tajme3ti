@@ -14,7 +14,7 @@ async function main() {
   for (const g of gpus.sort((a, b) => a.name.localeCompare(b.name))) {
     const live = liveOffers(g.offers as unknown as Offer[]);
     const h = await prisma.priceHistory.aggregate({ where: { componentId: g.id, recordedAt: { gte: since }, price: { gt: 0 } }, _min: { price: true } });
-    console.log(`${g.brand} | ${g.name} | ${live[0] ? `${live[0].price} @${live[0].store.slug}${live[0].variant ? ` (${live[0].variant})` : ''}` : 'نافد'} | أدنى90 ${h._min.price ?? '—'}`);
+    console.log(`${g.brand} | ${g.name} | ${live[0] ? `${live[0].price} @${live[0].store.slug}` : 'نافد'} | أدنى90 ${h._min.price ?? '—'}`);
   }
   await prisma.$disconnect();
 }
